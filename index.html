@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tablero de Seguimiento de Acuerdos — Settepi</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root {
+  --verde-lipu:   #1D9E75;
+  --verde-dark:   #145E46;
+  --verde-light:  #E8F8F3;
+  --verde-mid:    #2DC98E;
+
+  --naranja:      #F5A623;
+  --rojo:         #E53935;
+  --rojo-light:   #FFEBEE;
+  --amarillo:     #FFC107;
+  --amarillo-light:#FFFDE7;
+
+  --azul-steel:   #1A2740;
+  --azul-mid:     #263548;
+  --azul-card:    #1E2E42;
+
+  --gray-100:     #F4F6F9;
+  --gray-200:     #E2E8F0;
+  --gray-400:     #94A3B8;
+  --gray-600:     #475569;
+  --gray-900:     #0F172A;
+
+  --white:        #FFFFFF;
+  --surface:      #F7F9FC;
+
+  --radius-sm:    6px;
+  --radius-md:    12px;
+  --radius-lg:    18px;
+  --radius-xl:    24px;
+
+  --shadow-sm:    0 1px 4px rgba(0,0,0,.06);
+  --shadow-md:    0 4px 16px rgba(0,0,0,.10);
+  --shadow-lg:    0 8px 32px rgba(0,0,0,.14);
+
+  --font-body:    'Inter', sans-serif;
+  --font-mono:    'JetBrains Mono', monospace;
+
+  --transition:   all .2s ease;
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--surface);
+  color: var(--gray-900);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+button { cursor: pointer; border: none; font-family: inherit; }
+input, textarea, select { font-family: inherit; }
+a { text-decoration: none; color: inherit; }
+
+/* ============================================================
+   SIDEBAR
+   ============================================================ */
+.layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 260px;
+  background: var(--azul-steel);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex-shrink: 0;
+  z-index: 100;
+  transition: width .28s cubic-bezier(.4,0,.2,1);
+}
+.sidebar.collapsed {
+  width: 0;
+  overflow: hidden;
+}
+/* Botón toggle pegado al borde del sidebar */
+.sidebar-toggle {
+  position: fixed;
+  top: 18px;
+  left: 260px;
+  z-index: 200;
+  width: 24px;
+  height: 38px;
+  background: var(--azul-steel);
+  border: none;
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gray-400);
+  font-size: 13px;
+  transition: left .28s cubic-bezier(.4,0,.2,1), background .15s, color .15s;
+  box-shadow: 2px 0 8px rgba(0,0,0,.18);
+}
+.sidebar-toggle:hover { background: var(--verde-lipu); color: var(--white); }
+.sidebar-toggle.collapsed { left: 0; }
+.sidebar-logo {
+  padding: 24px 20px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.sidebar-logo .brand {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--verde-mid);
+}
+.sidebar-logo h1 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--white);
+  margin-top: 4px;
+  line-height: 1.3;
+}
+.sidebar-section-label {
+  padding: 16px 20px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gray-400);
+}
+.client-list { padding: 0 12px; }
+.client-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--gray-200);
+  font-size: 13px;
+  font-weight: 500;
+  transition: var(--transition);
+  margin-bottom: 2px;
+}
+.client-item:hover { background: rgba(255,255,255,.08); color: var(--white); }
+.client-item.active {
+  background: var(--verde-lipu);
+  color: var(--white);
+  font-weight: 600;
+}
+.client-item .client-dot {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--azul-mid);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--verde-mid);
+  flex-shrink: 0;
+}
+.client-item.active .client-dot { background: rgba(255,255,255,.2); color: var(--white); }
+.client-item .client-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-item .client-count {
+  font-size: 10px; padding: 2px 6px;
+  background: rgba(255,255,255,.12); border-radius: 99px;
+  font-family: var(--font-mono);
+}
+.client-item.active .client-count { background: rgba(255,255,255,.25); }
+
+.sidebar-btn {
+  margin: 12px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(29,158,117,.18);
+  border: 1px solid rgba(29,158,117,.35);
+  color: var(--verde-mid);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  transition: var(--transition);
+  text-align: center;
+}
+.sidebar-btn:hover { background: var(--verde-lipu); color: var(--white); }
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 16px 20px;
+  border-top: 1px solid rgba(255,255,255,.08);
+  font-size: 11px;
+  color: var(--gray-400);
+}
+
+/* ============================================================
+   MAIN CONTENT
+   ============================================================ */
+.main { flex: 1; display: flex; flex-direction: column; overflow-x: hidden; }
+
+/* TOP BAR */
+.topbar {
+  background: var(--white);
+  border-bottom: 1px solid var(--gray-200);
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.topbar-title { font-size: 18px; font-weight: 700; flex: 1; }
+.topbar-title span { color: var(--verde-lipu); }
+.topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+.btn {
+  padding: 8px 16px; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 600; transition: var(--transition);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-primary { background: var(--verde-lipu); color: var(--white); }
+.btn-primary:hover { background: var(--verde-dark); }
+.btn-secondary { background: var(--gray-100); color: var(--gray-600); border: 1px solid var(--gray-200); }
+.btn-secondary:hover { background: var(--gray-200); }
+.btn-danger { background: var(--rojo-light); color: var(--rojo); border: 1px solid rgba(229,57,53,.2); }
+.btn-danger:hover { background: var(--rojo); color: var(--white); }
+.btn-ghost { background: transparent; color: var(--gray-600); }
+.btn-ghost:hover { background: var(--gray-100); }
+.btn-icon { padding: 8px; border-radius: var(--radius-sm); }
+
+/* FILTER BAR */
+.filterbar {
+  background: var(--white);
+  border-bottom: 1px solid var(--gray-200);
+  padding: 12px 28px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.filter-chip {
+  padding: 6px 14px; border-radius: 99px;
+  font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: var(--transition);
+  background: var(--gray-100); color: var(--gray-600);
+  border: 1.5px solid transparent;
+}
+.filter-chip:hover { border-color: var(--verde-lipu); color: var(--verde-lipu); }
+.filter-chip.active { background: var(--verde-light); color: var(--verde-dark); border-color: var(--verde-lipu); }
+.filter-chip.chip-verde.active { background: var(--verde-light); color: var(--verde-dark); border-color: var(--verde-lipu); }
+.filter-chip.chip-amarillo.active { background: var(--amarillo-light); color: #7a5800; border-color: var(--amarillo); }
+.filter-chip.chip-rojo.active { background: var(--rojo-light); color: var(--rojo); border-color: var(--rojo); }
+
+.filter-search {
+  margin-left: auto;
+  display: flex; align-items: center;
+  background: var(--gray-100); border-radius: var(--radius-sm);
+  border: 1.5px solid transparent; padding: 6px 12px; gap: 8px;
+  transition: var(--transition);
+}
+.filter-search:focus-within { border-color: var(--verde-lipu); background: var(--white); }
+.filter-search input { border: none; background: transparent; font-size: 13px; outline: none; width: 180px; }
+
+/* ============================================================
+   KPI BANNER
+   ============================================================ */
+.kpi-banner {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  padding: 24px 28px;
+}
+.kpi-card {
+  background: var(--white);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex; align-items: center; gap: 16px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-200);
+  transition: var(--transition);
+}
+.kpi-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.kpi-icon {
+  width: 52px; height: 52px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; flex-shrink: 0;
+}
+.kpi-icon.total   { background: #EEF2FF; }
+.kpi-icon.closed  { background: var(--verde-light); }
+.kpi-icon.watch   { background: var(--amarillo-light); }
+.kpi-icon.progress{ background: #EFF6FF; }
+.kpi-info { flex: 1; }
+.kpi-number {
+  font-size: 32px; font-weight: 800; line-height: 1;
+  font-family: var(--font-mono);
+}
+.kpi-number.total   { color: #4F46E5; }
+.kpi-number.closed  { color: var(--verde-lipu); }
+.kpi-number.watch   { color: var(--naranja); }
+.kpi-number.progress{ color: #2563EB; }
+.kpi-label { font-size: 11px; font-weight: 600; color: var(--gray-400); letter-spacing: .06em; text-transform: uppercase; margin-top: 2px; }
+
+/* ============================================================
+   CONTENT AREA
+   ============================================================ */
+.content { padding: 0 28px 40px; }
+
+/* SECTION HEADERS */
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px; padding-bottom: 10px;
+  border-bottom: 2px solid var(--gray-200);
+}
+.section-title { font-size: 14px; font-weight: 700; color: var(--gray-600); letter-spacing: .06em; text-transform: uppercase; }
+.section-title .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+
+/* ============================================================
+   ACUERDO CARD
+   ============================================================ */
+.acuerdos-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+
+.acuerdo-card {
+  background: var(--white);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--gray-200);
+  border-left: 4px solid var(--gray-200);
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+  overflow: hidden;
+}
+.acuerdo-card:hover { box-shadow: var(--shadow-md); }
+.acuerdo-card.verde  { border-left-color: var(--verde-lipu); }
+.acuerdo-card.amarillo { border-left-color: var(--amarillo); }
+.acuerdo-card.rojo   { border-left-color: var(--rojo); }
+.acuerdo-card.archived { opacity: .6; border-left-color: var(--gray-400); }
+
+.acuerdo-header {
+  display: grid;
+  grid-template-columns: 40px 1fr auto auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  cursor: pointer;
+}
+.acuerdo-num {
+  font-size: 13px; font-weight: 700; color: var(--gray-400);
+  font-family: var(--font-mono); text-align: center;
+}
+.acuerdo-meta { min-width: 0; }
+.acuerdo-tema {
+  font-size: 14px; font-weight: 700; color: var(--gray-900);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.acuerdo-sub {
+  font-size: 12px; color: var(--gray-400); margin-top: 2px;
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+}
+.acuerdo-sub .pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; padding: 2px 8px; border-radius: 99px;
+  background: var(--gray-100); color: var(--gray-600); font-weight: 500;
+}
+
+/* Progress mini bar */
+.progress-col { width: 120px; flex-shrink: 0; }
+.progress-label { font-size: 12px; font-weight: 700; color: var(--gray-600); font-family: var(--font-mono); text-align: right; margin-bottom: 4px; }
+.progress-track { height: 6px; background: var(--gray-200); border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 99px; transition: width .5s ease; }
+.fill-verde    { background: var(--verde-lipu); }
+.fill-amarillo { background: var(--amarillo); }
+.fill-rojo     { background: var(--rojo); }
+
+/* Status badge */
+.status-badge {
+  padding: 4px 12px; border-radius: 99px;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; white-space: nowrap;
+}
+.badge-cerrado     { background: var(--verde-light);   color: var(--verde-dark); }
+.badge-pendiente   { background: var(--rojo-light);    color: var(--rojo); }
+.badge-seguimiento { background: var(--amarillo-light); color: #7a5800; }
+.badge-control     { background: #EFF6FF; color: #1D4ED8; }
+.badge-archived    { background: var(--gray-100); color: var(--gray-400); }
+
+/* Card actions */
+.acuerdo-actions { display: flex; gap: 4px; align-items: center; }
+.icon-btn {
+  width: 30px; height: 30px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--gray-400);
+  font-size: 15px; transition: var(--transition);
+}
+.icon-btn:hover { background: var(--gray-100); color: var(--gray-900); }
+.icon-btn.danger:hover { background: var(--rojo-light); color: var(--rojo); }
+
+/* EXPANDED BODY */
+.acuerdo-body {
+  display: none;
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--gray-100);
+}
+.acuerdo-body.open { display: block; }
+
+.body-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+.body-full { grid-column: 1 / -1; }
+
+.field-label {
+  font-size: 10px; font-weight: 700; color: var(--gray-400);
+  text-transform: uppercase; letter-spacing: .1em; margin-bottom: 4px;
+}
+.field-value {
+  font-size: 13px; color: var(--gray-900); line-height: 1.5;
+}
+
+/* Evidencias */
+.evidencias-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.evidencia-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: var(--radius-sm);
+  background: var(--gray-100); border: 1px solid var(--gray-200);
+  font-size: 12px; font-weight: 500; color: var(--gray-600);
+  cursor: pointer; transition: var(--transition); max-width: 200px;
+}
+.evidencia-chip:hover { background: var(--verde-light); border-color: var(--verde-lipu); color: var(--verde-dark); }
+.evidencia-chip .ev-icon { font-size: 16px; flex-shrink: 0; }
+.evidencia-chip .ev-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evidencia-chip .ev-del {
+  margin-left: auto; flex-shrink: 0;
+  font-size: 12px; opacity: .5; padding: 2px;
+}
+.evidencia-chip .ev-del:hover { opacity: 1; color: var(--rojo); }
+
+.upload-zone {
+  border: 2px dashed var(--gray-200); border-radius: var(--radius-sm);
+  padding: 12px 16px; text-align: center;
+  color: var(--gray-400); font-size: 12px; cursor: pointer;
+  transition: var(--transition);
+}
+.upload-zone:hover { border-color: var(--verde-lipu); color: var(--verde-lipu); background: var(--verde-light); }
+.upload-zone input { display: none; }
+
+/* Historial */
+.historial-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.historial-item {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  background: var(--gray-100); font-size: 12px;
+}
+.historial-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+.historial-text { flex: 1; color: var(--gray-600); }
+.historial-date { color: var(--gray-400); white-space: nowrap; font-family: var(--font-mono); font-size: 11px; }
+
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+.empty-state {
+  text-align: center; padding: 60px 20px;
+  color: var(--gray-400);
+}
+.empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; opacity: .4; }
+.empty-state p { font-size: 14px; }
+.empty-state .empty-action { margin-top: 16px; }
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(15,23,42,.5);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px;
+  animation: slideUp .25s ease;
+}
+.modal-lg { max-width: 700px; }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.modal-title { font-size: 18px; font-weight: 700; }
+.modal-close { font-size: 20px; color: var(--gray-400); background: none; transition: var(--transition); padding: 4px 8px; border-radius: 4px; }
+.modal-close:hover { background: var(--gray-100); color: var(--gray-900); }
+
+/* Form */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-full { grid-column: 1 / -1; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 12px; font-weight: 600; color: var(--gray-600); }
+.form-label .req { color: var(--rojo); }
+.form-input, .form-select, .form-textarea {
+  padding: 10px 12px; border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius-sm); font-size: 13px;
+  background: var(--white); transition: var(--transition);
+  width: 100%;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  outline: none; border-color: var(--verde-lipu);
+  box-shadow: 0 0 0 3px rgba(29,158,117,.12);
+}
+.form-textarea { resize: vertical; min-height: 80px; }
+
+.form-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+
+/* Progress slider */
+.progress-slider-wrap { display: flex; align-items: center; gap: 12px; }
+.progress-slider {
+  flex: 1; -webkit-appearance: none; height: 6px;
+  border-radius: 99px; background: var(--gray-200);
+  cursor: pointer;
+}
+.progress-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--verde-lipu);
+  border: 3px solid var(--white); box-shadow: 0 0 0 2px var(--verde-lipu);
+  cursor: pointer;
+}
+.progress-display {
+  font-family: var(--font-mono); font-weight: 700;
+  font-size: 15px; width: 40px; text-align: center;
+  color: var(--verde-lipu);
+}
+
+/* Confirm modal */
+.confirm-body { text-align: center; padding: 8px 0; }
+.confirm-icon { font-size: 48px; margin-bottom: 12px; }
+.confirm-msg { font-size: 15px; color: var(--gray-600); margin-bottom: 8px; }
+.confirm-sub { font-size: 13px; color: var(--gray-400); }
+.confirm-footer { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast-container {
+  position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  padding: 12px 18px; border-radius: var(--radius-md);
+  font-size: 13px; font-weight: 600; color: var(--white);
+  box-shadow: var(--shadow-lg); min-width: 200px;
+  animation: toastIn .25s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.success { background: var(--verde-lipu); }
+.toast.error   { background: var(--rojo); }
+.toast.info    { background: #2563EB; }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ============================================================
+   VISOR DE EVIDENCIAS
+   ============================================================ */
+.viewer-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10,15,25,.88);
+  backdrop-filter: blur(6px);
+  z-index: 2000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+}
+.viewer-overlay.open { display: flex; }
+
+.viewer-topbar {
+  width: 100%;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px;
+  background: rgba(0,0,0,.5);
+  flex-shrink: 0;
+}
+.viewer-filename {
+  flex: 1; font-size: 14px; font-weight: 600; color: var(--white);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.viewer-nav {
+  display: flex; align-items: center; gap: 8px;
+}
+.viewer-nav-btn {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+  color: var(--white); border-radius: var(--radius-sm);
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; cursor: pointer; transition: var(--transition);
+}
+.viewer-nav-btn:hover { background: rgba(255,255,255,.25); }
+.viewer-nav-btn:disabled { opacity: .35; cursor: default; }
+.viewer-counter {
+  font-size: 12px; color: var(--gray-400); font-family: var(--font-mono);
+  padding: 0 4px; white-space: nowrap;
+}
+.viewer-download-btn {
+  background: var(--verde-lipu); color: var(--white);
+  border-radius: var(--radius-sm); padding: 6px 14px;
+  font-size: 12px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; gap: 6px; transition: var(--transition);
+  border: none; font-family: inherit;
+}
+.viewer-download-btn:hover { background: var(--verde-dark); }
+.viewer-close-btn {
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+  color: var(--white); border-radius: var(--radius-sm);
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; cursor: pointer; transition: var(--transition);
+}
+.viewer-close-btn:hover { background: var(--rojo); }
+
+.viewer-body {
+  flex: 1; width: 100%; overflow: auto;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  min-height: 0;
+}
+.viewer-img {
+  max-width: 100%; max-height: 100%;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 48px rgba(0,0,0,.6);
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: transform .3s ease;
+}
+.viewer-img.zoomed { transform: scale(1.8); cursor: zoom-out; }
+.viewer-pdf {
+  width: 100%; height: 100%; min-height: 70vh;
+  border: none; border-radius: var(--radius-md);
+  background: var(--white);
+}
+.viewer-unsupported {
+  text-align: center; color: var(--gray-400);
+  padding: 40px 20px;
+}
+.viewer-unsupported .big-icon { font-size: 64px; display: block; margin-bottom: 16px; opacity:.5; }
+.viewer-unsupported p { font-size: 15px; margin-bottom: 20px; }
+
+.viewer-strip {
+  width: 100%; background: rgba(0,0,0,.5);
+  padding: 10px 20px; display: flex; gap: 8px;
+  overflow-x: auto; flex-shrink: 0;
+}
+.viewer-strip::-webkit-scrollbar { height: 4px; }
+.viewer-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 99px; }
+.viewer-thumb {
+  flex-shrink: 0; width: 56px; height: 56px;
+  border-radius: var(--radius-sm);
+  border: 2px solid transparent;
+  background: rgba(255,255,255,.08);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: var(--transition);
+  overflow: hidden; font-size: 22px;
+}
+.viewer-thumb:hover { border-color: rgba(255,255,255,.4); }
+.viewer-thumb.active { border-color: var(--verde-lipu); }
+.viewer-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ============================================================
+   LOADER
+   ============================================================ */
+.loader-wrap {
+  display: flex; align-items: center; justify-content: center;
+  padding: 60px 0;
+}
+.loader {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 3px solid var(--gray-200);
+  border-top-color: var(--verde-lipu);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ============================================================
+   RESPONSIVO BÁSICO
+   ============================================================ */
+@media (max-width: 900px) {
+  .sidebar { width: 220px; }
+  .kpi-banner { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 680px) {
+  .layout { flex-direction: column; }
+  .sidebar { width: 100%; height: auto; position: relative; }
+  .body-grid, .form-grid { grid-template-columns: 1fr; }
+  .kpi-banner { grid-template-columns: 1fr 1fr; }
+  .acuerdo-header { grid-template-columns: 32px 1fr auto; }
+  .progress-col, .acuerdo-actions { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== LAYOUT ==================== -->
+<div class="layout">
+
+<!-- TOGGLE SIDEBAR -->
+<button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" title="Ocultar / mostrar panel">‹</button>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="brand">Settepi</div>
+      <h1>Seguimiento<br>de Acuerdos</h1>
+    </div>
+
+    <div class="sidebar-section-label">Clientes</div>
+    <div class="client-list" id="clientList">
+      <!-- generado por JS -->
+    </div>
+    <button class="sidebar-btn" onclick="openNewClientModal()">+ Nuevo Cliente</button>
+
+    <div class="sidebar-footer">v2.1 · Firebase sync · Settepi</div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">
+        Selecciona un <span>cliente</span>
+      </div>
+      <div class="topbar-actions" id="topbarActions" style="display:none">
+        <button class="btn btn-secondary" onclick="exportCSV()">⬇ Exportar CSV</button>
+        <button class="btn btn-primary" onclick="openNewAcuerdoModal()">+ Nuevo Acuerdo</button>
+      </div>
+    </div>
+
+    <!-- FILTER BAR -->
+    <div class="filterbar" id="filterbar" style="display:none">
+      <button class="filter-chip active" data-filter="all" onclick="setFilter('all',this)">Todos</button>
+      <button class="filter-chip chip-verde" data-filter="verde" onclick="setFilter('verde',this)">🟢 Cerrados</button>
+      <button class="filter-chip chip-amarillo" data-filter="amarillo" onclick="setFilter('amarillo',this)">🟡 Seguimiento</button>
+      <button class="filter-chip chip-rojo" data-filter="rojo" onclick="setFilter('rojo',this)">🔴 Pendientes</button>
+      <button class="filter-chip" data-filter="archived" onclick="setFilter('archived',this)">📁 Archivados</button>
+      <div class="filter-search">
+        <span style="color:var(--gray-400);font-size:14px">🔍</span>
+        <input type="text" id="searchInput" placeholder="Buscar acuerdo…" oninput="renderAcuerdos()"/>
+      </div>
+    </div>
+
+    <!-- KPI BANNER -->
+    <div class="kpi-banner" id="kpiBanner" style="display:none">
+      <div class="kpi-card">
+        <div class="kpi-icon total">📋</div>
+        <div class="kpi-info">
+          <div class="kpi-number total" id="kpiTotal">0</div>
+          <div class="kpi-label">Acuerdos Revisados</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon closed">✅</div>
+        <div class="kpi-info">
+          <div class="kpi-number closed" id="kpiClosed">0</div>
+          <div class="kpi-label">Cerrados / Controlados</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon watch">🕐</div>
+        <div class="kpi-info">
+          <div class="kpi-number watch" id="kpiWatch">0</div>
+          <div class="kpi-label">En Seguimiento</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon progress">📈</div>
+        <div class="kpi-info">
+          <div class="kpi-number progress" id="kpiProgress">0%</div>
+          <div class="kpi-label">Avance Global</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+      <!-- placeholder -->
+      <div id="contentPlaceholder" style="text-align:center;padding:80px 20px;color:var(--gray-400)">
+        <div style="font-size:56px;opacity:.25">📊</div>
+        <p style="font-size:16px;margin-top:12px;font-weight:600">Selecciona un cliente para ver su tablero</p>
+        <p style="font-size:13px;margin-top:6px">o crea uno nuevo desde la barra lateral</p>
+      </div>
+
+      <!-- Activos -->
+      <div id="activeSection" style="display:none">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="dot" style="background:var(--verde-lipu)"></span>Acuerdos Activos
+          </div>
+          <span id="activeCount" style="font-size:12px;color:var(--gray-400)"></span>
+        </div>
+        <div class="acuerdos-grid" id="acuerdosGrid">
+          <div class="loader-wrap"><div class="loader"></div></div>
+        </div>
+      </div>
+
+      <!-- Archivados -->
+      <div id="archivedSection" style="display:none">
+        <div class="section-header" style="margin-top:24px">
+          <div class="section-title">
+            <span class="dot" style="background:var(--gray-400)"></span>Archivados / Histórico
+          </div>
+          <span id="archivedCount" style="font-size:12px;color:var(--gray-400)"></span>
+        </div>
+        <div class="acuerdos-grid" id="archivedGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- NUEVO CLIENTE -->
+<div class="modal-overlay" id="newClientModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Nuevo Cliente</div>
+      <button class="modal-close" onclick="closeModal('newClientModal')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group form-full">
+        <label class="form-label">Nombre del cliente <span class="req">*</span></label>
+        <input class="form-input" id="newClientName" placeholder="Ej. Stellantis, Metalsa…"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Planta / Sitio</label>
+        <input class="form-input" id="newClientPlant" placeholder="Ej. Planta Norte"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Responsable Settepi</label>
+        <input class="form-input" id="newClientManager" placeholder="Nombre del responsable"/>
+      </div>
+      <div class="form-group form-full">
+        <label class="form-label">Notas / Contexto</label>
+        <textarea class="form-textarea" id="newClientNotes" placeholder="Descripción breve del cliente o contrato…"></textarea>
+      </div>
+    </div>
+    <div class="form-footer">
+      <button class="btn btn-secondary" onclick="closeModal('newClientModal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="createClient()">Crear Cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- NUEVO / EDITAR ACUERDO -->
+<div class="modal-overlay" id="acuerdoModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title" id="acuerdoModalTitle">Nuevo Acuerdo</div>
+      <button class="modal-close" onclick="closeModal('acuerdoModal')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group form-full">
+        <label class="form-label">Acuerdo / Tema <span class="req">*</span></label>
+        <input class="form-input" id="acTema" placeholder="Título claro del acuerdo o punto de la junta"/>
+      </div>
+      <div class="form-group form-full">
+        <label class="form-label">Avance realizado <span class="req">*</span></label>
+        <textarea class="form-textarea" id="acAvance" placeholder="Describe qué se ha hecho hasta el momento…"></textarea>
+      </div>
+      <div class="form-group form-full">
+        <label class="form-label">% de Avance</label>
+        <div class="progress-slider-wrap">
+          <input type="range" class="progress-slider" id="acPct" min="0" max="100" value="0"
+                 oninput="document.getElementById('acPctDisplay').textContent=this.value+'%'; updateSliderStatus()"/>
+          <span class="progress-display" id="acPctDisplay">0%</span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Estatus <span class="req">*</span></label>
+        <select class="form-select" id="acEstatus">
+          <option value="pendiente">🔴 Pendiente</option>
+          <option value="seguimiento">🟡 En Seguimiento</option>
+          <option value="control">🔵 En Control</option>
+          <option value="cerrado">🟢 Cerrado</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Responsable</label>
+        <input class="form-input" id="acResponsable" placeholder="Nombre del responsable"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fecha de compromiso</label>
+        <input type="date" class="form-input" id="acFecha"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fecha de la junta</label>
+        <input type="date" class="form-input" id="acFechaJunta"/>
+      </div>
+      <div class="form-group form-full">
+        <label class="form-label">Prioridad</label>
+        <select class="form-select" id="acPrioridad">
+          <option value="normal">Normal</option>
+          <option value="alta">🔥 Alta</option>
+          <option value="critica">⚡ Crítica</option>
+        </select>
+      </div>
+      <div class="form-group form-full">
+        <label class="form-label">Evidencias (fotos, PDF, documentos)</label>
+        <div id="evidenciasPreview" class="evidencias-list"></div>
+        <div class="upload-zone" onclick="document.getElementById('evidenciaInput').click()">
+          <input type="file" id="evidenciaInput" multiple accept="image/*,.pdf,.xlsx,.xls,.docx,.doc,.pptx,.csv,.txt"
+                 onchange="handleEvidencias(this)"/>
+          📎 Haz clic para adjuntar archivos
+          <span style="display:block;font-size:11px;margin-top:2px">Imágenes, PDF, Excel, Word, PowerPoint…</span>
+        </div>
+      </div>
+      <div class="form-group form-full">
+        <label class="form-label">Nota de seguimiento (se agrega al historial)</label>
+        <textarea class="form-textarea" id="acNota" placeholder="Agrega un comentario o actualización…" style="min-height:60px"></textarea>
+      </div>
+    </div>
+    <div class="form-footer">
+      <button class="btn btn-secondary" onclick="closeModal('acuerdoModal')">Cancelar</button>
+      <button class="btn btn-primary" id="acuerdoSaveBtn" onclick="saveAcuerdo()">Guardar Acuerdo</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <div class="modal-title" id="confirmTitle">Confirmar acción</div>
+      <button class="modal-close" onclick="closeModal('confirmModal')">✕</button>
+    </div>
+    <div class="confirm-body">
+      <div class="confirm-icon" id="confirmIcon">⚠️</div>
+      <div class="confirm-msg" id="confirmMsg"></div>
+      <div class="confirm-sub" id="confirmSub"></div>
+    </div>
+    <div class="confirm-footer">
+      <button class="btn btn-secondary" onclick="closeModal('confirmModal')">Cancelar</button>
+      <button class="btn btn-danger" id="confirmOkBtn">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<!-- VISOR DE EVIDENCIAS -->
+<div class="viewer-overlay" id="evidenciaViewer">
+  <div class="viewer-topbar">
+    <button class="viewer-nav-btn" id="viewerPrev" onclick="viewerNav(-1)" title="Anterior">‹</button>
+    <button class="viewer-nav-btn" id="viewerNext" onclick="viewerNav(1)"  title="Siguiente">›</button>
+    <span class="viewer-counter" id="viewerCounter"></span>
+    <span class="viewer-filename" id="viewerFilename"></span>
+    <button class="viewer-download-btn" onclick="viewerDownload()">⬇ Descargar</button>
+    <button class="viewer-close-btn" onclick="closeViewer()" title="Cerrar (Esc)">✕</button>
+  </div>
+  <div class="viewer-body" id="viewerBody">
+    <!-- contenido dinámico -->
+  </div>
+  <div class="viewer-strip" id="viewerStrip">
+    <!-- miniaturas -->
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- ==================== SCRIPT ==================== -->
+<script>
+/* ============================================================
+   FIREBASE INIT
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyAAHENQDIGNFB3oFU6L1aDHalDyUtD-Maw",
+  authDomain: "seguimiento-d14c3.firebaseapp.com",
+  projectId: "seguimiento-d14c3",
+  storageBucket: "seguimiento-d14c3.firebasestorage.app",
+  messagingSenderId: "558745534833",
+  appId: "1:558745534833:web:74d67b80f636d901d2f6d0",
+  measurementId: "G-3BFTGPJSPB"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let clients = [];
+let currentClientId = null;
+let acuerdos = [];
+let acuerdosListener = null;
+let currentFilter = 'all';
+let editingAcuerdoId = null;
+let pendingEvidencias = []; // { name, type, base64 } — archivos pendientes en el modal
+
+/* ============================================================
+   CLIENTS
+   ============================================================ */
+async function loadClients() {
+  const snap = await db.collection('clientes').orderBy('createdAt', 'asc').get();
+  clients = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  renderClientList();
+}
+
+function renderClientList() {
+  const list = document.getElementById('clientList');
+  if (clients.length === 0) {
+    list.innerHTML = '<div style="padding:12px 20px;font-size:12px;color:var(--gray-400)">Sin clientes aún</div>';
+    return;
+  }
+  list.innerHTML = clients.map(c => {
+    const initials = c.nombre.substring(0,2).toUpperCase();
+    const active = c.id === currentClientId ? 'active' : '';
+    return `<div class="client-item ${active}" onclick="selectClient('${c.id}')">
+      <div class="client-dot">${initials}</div>
+      <span class="client-name">${c.nombre}</span>
+      <span class="client-count" id="cnt-${c.id}">—</span>
+    </div>`;
+  }).join('');
+}
+
+async function createClient() {
+  const nombre = document.getElementById('newClientName').value.trim();
+  if (!nombre) { toast('Ingresa el nombre del cliente', 'error'); return; }
+  const planta = document.getElementById('newClientPlant').value.trim();
+  const manager = document.getElementById('newClientManager').value.trim();
+  const notes = document.getElementById('newClientNotes').value.trim();
+  try {
+    const ref = await db.collection('clientes').add({
+      nombre, planta, manager, notes,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    closeModal('newClientModal');
+    clearClientForm();
+    toast('Cliente creado ✓', 'success');
+    await loadClients();
+    selectClient(ref.id);
+  } catch(e) { toast('Error al crear cliente', 'error'); console.error(e); }
+}
+
+function clearClientForm() {
+  ['newClientName','newClientPlant','newClientManager','newClientNotes']
+    .forEach(id => document.getElementById(id).value = '');
+}
+
+function openNewClientModal() { openModal('newClientModal'); }
+
+function selectClient(id) {
+  currentClientId = id;
+  const client = clients.find(c => c.id === id);
+  document.getElementById('topbarTitle').innerHTML =
+    `${client.nombre} <span style="color:var(--verde-lipu)">${client.planta ? '· '+client.planta : ''}</span>`;
+  document.getElementById('topbarActions').style.display = 'flex';
+  document.getElementById('filterbar').style.display = 'flex';
+  document.getElementById('kpiBanner').style.display = 'grid';
+  document.getElementById('contentPlaceholder').style.display = 'none';
+  document.getElementById('activeSection').style.display = 'block';
+  renderClientList();
+  subscribeAcuerdos(id);
+}
+
+/* ============================================================
+   ACUERDOS — REALTIME LISTENER
+   ============================================================ */
+function subscribeAcuerdos(clientId) {
+  if (acuerdosListener) acuerdosListener(); // unsub anterior
+  document.getElementById('acuerdosGrid').innerHTML = '<div class="loader-wrap"><div class="loader"></div></div>';
+
+  acuerdosListener = db.collection('clientes').doc(clientId)
+    .collection('acuerdos')
+    .orderBy('createdAt', 'asc')
+    .onSnapshot(snap => {
+      acuerdos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      updateKPIs();
+      renderAcuerdos();
+      updateClientCount(clientId, acuerdos.filter(a => !a.archived).length);
+    }, err => { console.error(err); toast('Error al cargar acuerdos', 'error'); });
+}
+
+function updateClientCount(clientId, n) {
+  const el = document.getElementById('cnt-' + clientId);
+  if (el) el.textContent = n;
+}
+
+/* ============================================================
+   KPIs
+   ============================================================ */
+function updateKPIs() {
+  const active = acuerdos.filter(a => !a.archived);
+  const closed = active.filter(a => a.estatus === 'cerrado').length;
+  const watch  = active.filter(a => a.estatus === 'seguimiento' || a.estatus === 'control').length;
+  const avgPct = active.length ? Math.round(active.reduce((s,a) => s + (a.pct||0), 0) / active.length) : 0;
+
+  document.getElementById('kpiTotal').textContent = active.length;
+  document.getElementById('kpiClosed').textContent = closed;
+  document.getElementById('kpiWatch').textContent = watch;
+  document.getElementById('kpiProgress').textContent = avgPct + '%';
+}
+
+/* ============================================================
+   RENDER ACUERDOS
+   ============================================================ */
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderAcuerdos();
+}
+
+function renderAcuerdos() {
+  const search = (document.getElementById('searchInput')?.value || '').toLowerCase();
+  const active   = acuerdos.filter(a => !a.archived);
+  const archived = acuerdos.filter(a =>  a.archived);
+
+  const filtered = (currentFilter === 'archived' ? archived : active).filter(a => {
+    if (search && !a.tema?.toLowerCase().includes(search) && !a.avance?.toLowerCase().includes(search)) return false;
+    if (currentFilter === 'verde')    return a.estatus === 'cerrado';
+    if (currentFilter === 'amarillo') return a.estatus === 'seguimiento' || a.estatus === 'control';
+    if (currentFilter === 'rojo')     return a.estatus === 'pendiente';
+    return true;
+  });
+
+  // Activos
+  const grid = document.getElementById('acuerdosGrid');
+  if (currentFilter === 'archived') {
+    grid.innerHTML = '';
+  } else {
+    grid.innerHTML = filtered.length
+      ? filtered.map((a,i) => buildCard(a, i+1)).join('')
+      : `<div class="empty-state"><div class="empty-icon">🗂️</div><p>Sin acuerdos que coincidan</p></div>`;
+  }
+  document.getElementById('activeCount').textContent = `${active.length} activos`;
+
+  // Archivados
+  const archivedSection = document.getElementById('archivedSection');
+  const archivedGrid = document.getElementById('archivedGrid');
+  if (currentFilter === 'archived' || archived.length > 0) {
+    archivedSection.style.display = 'block';
+    archivedGrid.innerHTML = archived.length
+      ? archived.map((a,i) => buildCard(a, i+1)).join('')
+      : '<div class="empty-state" style="padding:20px"><p>Sin acuerdos archivados</p></div>';
+    document.getElementById('archivedCount').textContent = `${archived.length} archivados`;
+  } else {
+    archivedSection.style.display = 'none';
+  }
+}
+
+function buildCard(a, num) {
+  const color = statusColor(a.estatus);
+  const badgeClass = statusBadge(a.estatus);
+  const fillClass  = 'fill-' + color;
+  const pct = a.pct || 0;
+  const archived = a.archived ? 'archived' : '';
+  const prioLabel = a.prioridad === 'alta' ? '🔥 Alta' : a.prioridad === 'critica' ? '⚡ Crítica' : '';
+  const fechaComp = a.fechaCompromiso ? `📅 ${fmtDate(a.fechaCompromiso)}` : '';
+  const responsable = a.responsable ? `👤 ${a.responsable}` : '';
+  const evCount = a.evidencias?.length || 0;
+  const evLabel = evCount ? `📎 ${evCount} evidencia${evCount>1?'s':''}` : '';
+  const today = new Date().toISOString().split('T')[0];
+  const vencida = a.fechaCompromiso && a.fechaCompromiso < today && a.estatus !== 'cerrado'
+    ? '<span style="color:var(--rojo);font-weight:700"> ⚠️ Vencida</span>' : '';
+
+  const historial = (a.historial || []).slice(-3).reverse();
+
+  return `<div class="acuerdo-card ${color} ${archived}" id="card-${a.id}">
+    <div class="acuerdo-header" onclick="toggleCard('${a.id}')">
+      <div class="acuerdo-num">#${num}</div>
+      <div class="acuerdo-meta">
+        <div class="acuerdo-tema">${a.tema || '—'} ${prioLabel ? `<span style="font-size:11px">${prioLabel}</span>` : ''}</div>
+        <div class="acuerdo-sub">
+          ${responsable ? `<span class="pill">${responsable}</span>` : ''}
+          ${fechaComp ? `<span class="pill">${fechaComp}${vencida}</span>` : ''}
+          ${evLabel ? `<span class="pill">${evLabel}</span>` : ''}
+        </div>
+      </div>
+      <div class="progress-col">
+        <div class="progress-label">${pct}%</div>
+        <div class="progress-track"><div class="progress-fill ${fillClass}" style="width:${pct}%"></div></div>
+      </div>
+      <span class="status-badge badge-${statusBadge(a.estatus)}">${statusLabel(a.estatus)}</span>
+      <div class="acuerdo-actions" onclick="event.stopPropagation()">
+        <button class="icon-btn" title="Editar" onclick="openEditAcuerdo('${a.id}')">✏️</button>
+        ${a.archived
+          ? `<button class="icon-btn" title="Restaurar" onclick="toggleArchive('${a.id}', false)">📤</button>`
+          : `<button class="icon-btn" title="Archivar" onclick="toggleArchive('${a.id}', true)">📁</button>`
+        }
+        <button class="icon-btn danger" title="Eliminar" onclick="confirmDelete('${a.id}','${(a.tema||'').replace(/'/g,"\\'")}')">🗑️</button>
+      </div>
+    </div>
+
+    <div class="acuerdo-body" id="body-${a.id}">
+      <div class="body-grid">
+        <div class="form-group body-full">
+          <div class="field-label">Avance Realizado</div>
+          <div class="field-value">${a.avance || '—'}</div>
+        </div>
+        ${a.fechaJunta ? `<div class="form-group">
+          <div class="field-label">Fecha de Junta</div>
+          <div class="field-value">${fmtDate(a.fechaJunta)}</div>
+        </div>` : ''}
+        ${a.fechaCompromiso ? `<div class="form-group">
+          <div class="field-label">Fecha de Compromiso</div>
+          <div class="field-value">${fmtDate(a.fechaCompromiso)}${vencida}</div>
+        </div>` : ''}
+
+        <!-- EVIDENCIAS -->
+        <div class="form-group body-full">
+          <div class="field-label">Evidencias</div>
+          ${buildEvidenciasView(a)}
+        </div>
+
+        <!-- HISTORIAL -->
+        ${historial.length ? `<div class="form-group body-full">
+          <div class="field-label">Historial de actualizaciones</div>
+          <div class="historial-list">
+            ${historial.map(h => `
+              <div class="historial-item">
+                <div class="historial-dot" style="background:${h.color||'var(--gray-400)'}"></div>
+                <span class="historial-text">${h.texto}</span>
+                <span class="historial-date">${fmtDateTime(h.fecha)}</span>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildEvidenciasView(a) {
+  if (!a.evidencias || a.evidencias.length === 0)
+    return '<div style="font-size:12px;color:var(--gray-400)">Sin evidencias adjuntas</div>';
+  return `<div class="evidencias-list">
+    ${a.evidencias.map((ev, i) => `
+      <div class="evidencia-chip" onclick="openEvidencia('${a.id}',${i})">
+        <span class="ev-icon">${evIcon(ev.type)}</span>
+        <span class="ev-name">${ev.name}</span>
+      </div>`).join('')}
+  </div>`;
+}
+
+function toggleCard(id) {
+  const body = document.getElementById('body-' + id);
+  if (!body) return;
+  body.classList.toggle('open');
+}
+
+/* ============================================================
+   VISOR DE EVIDENCIAS
+   ============================================================ */
+let viewerEvidencias = [];  // lista completa de evidencias del acuerdo activo
+let viewerIdx = 0;          // índice actual
+
+function openEvidencia(acuerdoId, idx) {
+  const a = acuerdos.find(x => x.id === acuerdoId);
+  if (!a || !a.evidencias || !a.evidencias.length) return;
+  viewerEvidencias = a.evidencias;
+  viewerIdx = idx;
+  renderViewer();
+  document.getElementById('evidenciaViewer').classList.add('open');
+}
+
+function closeViewer() {
+  document.getElementById('evidenciaViewer').classList.remove('open');
+  // limpiar iframe/blob si lo hay
+  const body = document.getElementById('viewerBody');
+  const iframe = body.querySelector('iframe');
+  if (iframe && iframe._blobUrl) URL.revokeObjectURL(iframe._blobUrl);
+  body.innerHTML = '';
+}
+
+function viewerNav(delta) {
+  const newIdx = viewerIdx + delta;
+  if (newIdx < 0 || newIdx >= viewerEvidencias.length) return;
+  viewerIdx = newIdx;
+  renderViewer();
+}
+
+function renderViewer() {
+  const ev = viewerEvidencias[viewerIdx];
+  const total = viewerEvidencias.length;
+
+  document.getElementById('viewerFilename').textContent = ev.name;
+  document.getElementById('viewerCounter').textContent = `${viewerIdx + 1} / ${total}`;
+  document.getElementById('viewerPrev').disabled = viewerIdx === 0;
+  document.getElementById('viewerNext').disabled = viewerIdx === total - 1;
+
+  // -- Cuerpo del visor --
+  const body = document.getElementById('viewerBody');
+  // liberar blob anterior
+  const oldIframe = body.querySelector('iframe');
+  if (oldIframe && oldIframe._blobUrl) URL.revokeObjectURL(oldIframe._blobUrl);
+  body.innerHTML = '';
+
+  const type = ev.type || '';
+  const base64 = ev.base64 || '';
+
+  if (type.startsWith('image/')) {
+    // IMAGEN — mostrar directamente, con toggle zoom
+    const img = document.createElement('img');
+    img.className = 'viewer-img';
+    img.src = base64;
+    img.alt = ev.name;
+    img.onclick = () => img.classList.toggle('zoomed');
+    img.title = 'Clic para zoom';
+    body.appendChild(img);
+
+  } else if (type === 'application/pdf') {
+    // PDF — convertir base64 a blob URL e incrustar en iframe
+    try {
+      const byteStr = atob(base64.split(',')[1]);
+      const bytes = new Uint8Array(byteStr.length);
+      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      const iframe = document.createElement('iframe');
+      iframe.className = 'viewer-pdf';
+      iframe.src = blobUrl;
+      iframe._blobUrl = blobUrl;
+      body.appendChild(iframe);
+    } catch(e) {
+      body.innerHTML = unsupportedHTML(ev, '📄', 'No se pudo previsualizar el PDF en este navegador.');
+    }
+
+  } else {
+    // OTRO TIPO — solo ofrecer descarga
+    body.innerHTML = unsupportedHTML(ev, evIcon(type),
+      'Este tipo de archivo no tiene previsualización. Descárgalo para abrirlo.');
+  }
+
+  // -- Tira de miniaturas --
+  const strip = document.getElementById('viewerStrip');
+  strip.innerHTML = viewerEvidencias.map((e, i) => {
+    const active = i === viewerIdx ? 'active' : '';
+    const t = e.type || '';
+    if (t.startsWith('image/') && e.base64) {
+      return `<div class="viewer-thumb ${active}" onclick="viewerJump(${i})">
+                <img src="${e.base64}" alt="${e.name}"/>
+              </div>`;
+    }
+    return `<div class="viewer-thumb ${active}" onclick="viewerJump(${i})" title="${e.name}">
+              ${evIcon(t)}
+            </div>`;
+  }).join('');
+
+  // mostrar tira solo si hay más de 1
+  strip.style.display = total > 1 ? 'flex' : 'none';
+}
+
+function viewerJump(i) {
+  viewerIdx = i;
+  renderViewer();
+}
+
+function viewerDownload() {
+  const ev = viewerEvidencias[viewerIdx];
+  if (!ev || !ev.base64) return;
+  const a = document.createElement('a');
+  a.href = ev.base64;
+  a.download = ev.name;
+  a.click();
+}
+
+function unsupportedHTML(ev, icon, msg) {
+  return `<div class="viewer-unsupported">
+    <span class="big-icon">${icon}</span>
+    <p>${msg}</p>
+    <button class="viewer-download-btn" onclick="viewerDownload()">⬇ Descargar ${ev.name}</button>
+  </div>`;
+}
+
+// Cerrar con Escape, navegar con flechas
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('evidenciaViewer').classList.contains('open')) return;
+  if (e.key === 'Escape')      closeViewer();
+  if (e.key === 'ArrowLeft')   viewerNav(-1);
+  if (e.key === 'ArrowRight')  viewerNav(1);
+});
+// Cerrar al click en el fondo oscuro
+document.getElementById('evidenciaViewer').addEventListener('click', e => {
+  if (e.target === document.getElementById('evidenciaViewer')) closeViewer();
+});
+
+
+
+/* ============================================================
+   MODAL NUEVO / EDITAR ACUERDO
+   ============================================================ */
+function openNewAcuerdoModal() {
+  editingAcuerdoId = null;
+  pendingEvidencias = [];
+  document.getElementById('acuerdoModalTitle').textContent = 'Nuevo Acuerdo';
+  document.getElementById('acuerdoSaveBtn').textContent = 'Guardar Acuerdo';
+  clearAcuerdoForm();
+  updateEvidenciasPreview();
+  openModal('acuerdoModal');
+}
+
+function openEditAcuerdo(id) {
+  const a = acuerdos.find(x => x.id === id);
+  if (!a) return;
+  editingAcuerdoId = id;
+  pendingEvidencias = [];
+  document.getElementById('acuerdoModalTitle').textContent = 'Editar Acuerdo';
+  document.getElementById('acuerdoSaveBtn').textContent = 'Actualizar';
+
+  document.getElementById('acTema').value = a.tema || '';
+  document.getElementById('acAvance').value = a.avance || '';
+  document.getElementById('acPct').value = a.pct || 0;
+  document.getElementById('acPctDisplay').textContent = (a.pct || 0) + '%';
+  document.getElementById('acEstatus').value = a.estatus || 'pendiente';
+  document.getElementById('acResponsable').value = a.responsable || '';
+  document.getElementById('acFecha').value = a.fechaCompromiso || '';
+  document.getElementById('acFechaJunta').value = a.fechaJunta || '';
+  document.getElementById('acPrioridad').value = a.prioridad || 'normal';
+  document.getElementById('acNota').value = '';
+
+  // Mostrar evidencias existentes en el preview (solo nombre)
+  const preview = document.getElementById('evidenciasPreview');
+  const existing = (a.evidencias || []);
+  preview.innerHTML = existing.map((ev, i) =>
+    `<div class="evidencia-chip" data-existing="${i}">
+       <span class="ev-icon">${evIcon(ev.type)}</span>
+       <span class="ev-name">${ev.name}</span>
+       <span class="ev-del" onclick="removeExistingEv(${i},'${id}')">✕</span>
+     </div>`).join('');
+
+  openModal('acuerdoModal');
+}
+
+function clearAcuerdoForm() {
+  ['acTema','acAvance','acResponsable','acNota'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('acPct').value = 0;
+  document.getElementById('acPctDisplay').textContent = '0%';
+  document.getElementById('acEstatus').value = 'pendiente';
+  document.getElementById('acFecha').value = '';
+  document.getElementById('acFechaJunta').value = '';
+  document.getElementById('acPrioridad').value = 'normal';
+  document.getElementById('evidenciasPreview').innerHTML = '';
+  document.getElementById('evidenciaInput').value = '';
+}
+
+function updateSliderStatus() {
+  const pct = parseInt(document.getElementById('acPct').value);
+  const sel = document.getElementById('acEstatus');
+  if (pct === 100 && sel.value !== 'cerrado') sel.value = 'cerrado';
+  else if (pct >= 80 && pct < 100 && sel.value === 'pendiente') sel.value = 'control';
+  else if (pct >= 40 && pct < 80 && sel.value === 'pendiente') sel.value = 'seguimiento';
+}
+
+/* ============================================================
+   HANDLE EVIDENCIAS (upload)
+   ============================================================ */
+function handleEvidencias(input) {
+  const files = Array.from(input.files);
+  const maxMB = 5;
+  files.forEach(file => {
+    if (file.size > maxMB * 1024 * 1024) {
+      toast(`${file.name} excede ${maxMB}MB`, 'error'); return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      pendingEvidencias.push({ name: file.name, type: file.type, base64: e.target.result });
+      updateEvidenciasPreview();
+    };
+    reader.readAsDataURL(file);
+  });
+  input.value = '';
+}
+
+function updateEvidenciasPreview() {
+  const preview = document.getElementById('evidenciasPreview');
+  const existingEls = preview.querySelectorAll('[data-existing]');
+  // Quitar solo los pending anteriores
+  preview.querySelectorAll('[data-pending]').forEach(el => el.remove());
+  pendingEvidencias.forEach((ev, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'evidencia-chip';
+    chip.dataset.pending = i;
+    chip.innerHTML = `<span class="ev-icon">${evIcon(ev.type)}</span>
+      <span class="ev-name">${ev.name}</span>
+      <span class="ev-del" onclick="removePendingEv(${i})">✕</span>`;
+    preview.appendChild(chip);
+  });
+}
+
+function removePendingEv(i) {
+  pendingEvidencias.splice(i, 1);
+  updateEvidenciasPreview();
+}
+
+async function removeExistingEv(i, acuerdoId) {
+  const a = acuerdos.find(x => x.id === acuerdoId);
+  if (!a) return;
+  const updated = [...(a.evidencias || [])];
+  updated.splice(i, 1);
+  try {
+    await db.collection('clientes').doc(currentClientId)
+      .collection('acuerdos').doc(acuerdoId)
+      .update({ evidencias: updated });
+    toast('Evidencia eliminada', 'info');
+    // refrescar modal si está abierto en edición de este acuerdo
+    if (editingAcuerdoId === acuerdoId) openEditAcuerdo(acuerdoId);
+  } catch(e) { toast('Error al eliminar evidencia', 'error'); }
+}
+
+/* ============================================================
+   SAVE ACUERDO
+   ============================================================ */
+async function saveAcuerdo() {
+  const tema = document.getElementById('acTema').value.trim();
+  if (!tema) { toast('El tema/acuerdo es obligatorio', 'error'); return; }
+
+  const pct = parseInt(document.getElementById('acPct').value);
+  const estatus = document.getElementById('acEstatus').value;
+  const data = {
+    tema,
+    avance:          document.getElementById('acAvance').value.trim(),
+    pct,
+    estatus,
+    responsable:     document.getElementById('acResponsable').value.trim(),
+    fechaCompromiso: document.getElementById('acFecha').value || null,
+    fechaJunta:      document.getElementById('acFechaJunta').value || null,
+    prioridad:       document.getElementById('acPrioridad').value,
+    updatedAt:       firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  const nota = document.getElementById('acNota').value.trim();
+  const notaEntry = nota ? {
+    texto: nota, fecha: new Date().toISOString(),
+    color: statusColorHex(estatus)
+  } : null;
+
+  try {
+    const ref = db.collection('clientes').doc(currentClientId).collection('acuerdos');
+
+    if (editingAcuerdoId) {
+      // Merge evidencias
+      const existing = acuerdos.find(a => a.id === editingAcuerdoId);
+      const existingEv = existing?.evidencias || [];
+      const newEv = [...existingEv, ...pendingEvidencias];
+      data.evidencias = newEv;
+
+      if (notaEntry) data.historial = firebase.firestore.FieldValue.arrayUnion(notaEntry);
+      await ref.doc(editingAcuerdoId).update(data);
+      toast('Acuerdo actualizado ✓', 'success');
+    } else {
+      data.evidencias = pendingEvidencias;
+      data.archived   = false;
+      data.createdAt  = firebase.firestore.FieldValue.serverTimestamp();
+      data.historial  = notaEntry ? [notaEntry] : [];
+      await ref.add(data);
+      toast('Acuerdo creado ✓', 'success');
+    }
+    closeModal('acuerdoModal');
+    pendingEvidencias = [];
+  } catch(e) { toast('Error al guardar: ' + e.message, 'error'); console.error(e); }
+}
+
+/* ============================================================
+   ARCHIVE / RESTORE
+   ============================================================ */
+async function toggleArchive(id, archive) {
+  try {
+    await db.collection('clientes').doc(currentClientId)
+      .collection('acuerdos').doc(id)
+      .update({
+        archived: archive,
+        historial: firebase.firestore.FieldValue.arrayUnion({
+          texto: archive ? 'Acuerdo archivado' : 'Acuerdo restaurado',
+          fecha: new Date().toISOString(),
+          color: archive ? '#94A3B8' : '#1D9E75'
+        })
+      });
+    toast(archive ? 'Acuerdo archivado 📁' : 'Acuerdo restaurado ✓', 'info');
+  } catch(e) { toast('Error', 'error'); }
+}
+
+/* ============================================================
+   DELETE
+   ============================================================ */
+let pendingDeleteId = null;
+function confirmDelete(id, tema) {
+  pendingDeleteId = id;
+  document.getElementById('confirmIcon').textContent = '🗑️';
+  document.getElementById('confirmMsg').textContent = '¿Eliminar este acuerdo?';
+  document.getElementById('confirmSub').innerHTML = `<strong>"${tema}"</strong><br>Esta acción no se puede deshacer.`;
+  document.getElementById('confirmOkBtn').onclick = deleteAcuerdo;
+  openModal('confirmModal');
+}
+
+async function deleteAcuerdo() {
+  if (!pendingDeleteId) return;
+  try {
+    await db.collection('clientes').doc(currentClientId)
+      .collection('acuerdos').doc(pendingDeleteId).delete();
+    toast('Acuerdo eliminado', 'info');
+    closeModal('confirmModal');
+  } catch(e) { toast('Error al eliminar', 'error'); }
+  pendingDeleteId = null;
+}
+
+/* ============================================================
+   EXPORT CSV
+   ============================================================ */
+function exportCSV() {
+  const active = acuerdos.filter(a => !a.archived);
+  if (!active.length) { toast('Sin acuerdos para exportar', 'info'); return; }
+  const client = clients.find(c => c.id === currentClientId);
+  const headers = ['#','Tema','Avance','%','Estatus','Responsable','FechaCompromiso','FechaJunta','Prioridad','Evidencias'];
+  const rows = active.map((a,i) => [
+    i+1,
+    `"${(a.tema||'').replace(/"/g,'""')}"`,
+    `"${(a.avance||'').replace(/"/g,'""')}"`,
+    a.pct||0,
+    statusLabel(a.estatus),
+    a.responsable||'',
+    a.fechaCompromiso||'',
+    a.fechaJunta||'',
+    a.prioridad||'normal',
+    (a.evidencias||[]).map(e=>e.name).join(' | ')
+  ].join(','));
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Acuerdos_${client?.nombre||'cliente'}_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV exportado ✓', 'success');
+}
+
+/* ============================================================
+   MODALS HELPERS
+   ============================================================ */
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// Cerrar al click en overlay
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
+});
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+function toast(msg, type = 'info') {
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]||'ℹ️'}</span> ${msg}`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ============================================================
+   UTILS
+   ============================================================ */
+function statusColor(s) {
+  if (s === 'cerrado' || s === 'control') return 'verde';
+  if (s === 'seguimiento') return 'amarillo';
+  return 'rojo';
+}
+function statusBadge(s) {
+  if (s === 'cerrado')    return 'cerrado';
+  if (s === 'control')    return 'control';
+  if (s === 'seguimiento')return 'seguimiento';
+  return 'pendiente';
+}
+function statusLabel(s) {
+  const map = { cerrado:'Cerrado', control:'En Control', seguimiento:'En Seguimiento', pendiente:'Pendiente' };
+  return map[s] || s;
+}
+function statusColorHex(s) {
+  if (s === 'cerrado')    return '#1D9E75';
+  if (s === 'control')    return '#2563EB';
+  if (s === 'seguimiento')return '#FFC107';
+  return '#E53935';
+}
+function evIcon(type) {
+  if (!type) return '📎';
+  if (type.startsWith('image/')) return '🖼️';
+  if (type === 'application/pdf') return '📄';
+  if (type.includes('spreadsheet') || type.includes('excel') || type.includes('csv')) return '📊';
+  if (type.includes('word') || type.includes('document')) return '📝';
+  if (type.includes('presentation') || type.includes('powerpoint')) return '📊';
+  return '📎';
+}
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+function fmtDateTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-MX', {day:'2-digit',month:'short',year:'2-digit'}) + ' ' +
+         d.toLocaleTimeString('es-MX', {hour:'2-digit',minute:'2-digit'});
+}
+
+/* ============================================================
+   SIDEBAR TOGGLE
+   ============================================================ */
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const btn     = document.getElementById('sidebarToggle');
+  const collapsed = sidebar.classList.toggle('collapsed');
+  btn.classList.toggle('collapsed', collapsed);
+  btn.textContent = collapsed ? '›' : '‹';
+  btn.title = collapsed ? 'Mostrar panel de clientes' : 'Ocultar panel de clientes';
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+loadClients();
+</script>
+</body>
+</html>
